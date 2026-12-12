@@ -126,6 +126,58 @@ class InventoryViewModel(
         }
     }
 
+    // Editar: se envía a ms-productos con PUT y se reemplaza en la lista
+    fun editarProducto(
+        producto: Producto,
+        alTerminar: (String?) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val actualizado = repository.actualizarProducto(producto)
+                _productos.value = _productos.value.map {
+                    if (it.id == producto.id) actualizado else it
+                }
+
+                repository.guardarCopiaLocal(
+                    _productos.value,
+                    _movimientos.value
+                )
+
+                alTerminar(null)
+            } catch (e: IOException) {
+                alTerminar(mensajeDeError(e))
+            } catch (e: HttpException) {
+                alTerminar(mensajeDeError(e))
+            }
+        }
+    }
+
+    // Eliminar: se borra en ms-productos con DELETE y se quita de la lista
+    fun eliminarProducto(
+        productoId: Int,
+        alTerminar: (String?) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                repository.eliminarProducto(productoId)
+                _productos.value = _productos.value.filter {
+                    it.id != productoId
+                }
+
+                repository.guardarCopiaLocal(
+                    _productos.value,
+                    _movimientos.value
+                )
+
+                alTerminar(null)
+            } catch (e: IOException) {
+                alTerminar(mensajeDeError(e))
+            } catch (e: HttpException) {
+                alTerminar(mensajeDeError(e))
+            }
+        }
+    }
+
     fun registrarMovimiento(
         productoId: Int,
         tipo: TipoMovimiento,

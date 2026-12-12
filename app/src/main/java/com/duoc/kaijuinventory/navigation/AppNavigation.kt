@@ -218,7 +218,18 @@ fun AppNavigation(viewModel: InventoryViewModel) {
                 arguments = listOf(navArgument("productoId") { type = NavType.IntType })
             ) { entrada ->
                 val id = entrada.arguments?.getInt("productoId") ?: 0
-                ProductoDetalleScreen(productoId = id, viewModel = viewModel)
+                ProductoDetalleScreen(
+                    productoId = id,
+                    viewModel = viewModel,
+                    onEliminado = {
+                        // Vuelve al inventario y avisa que se eliminó
+                        navController.popBackStack()
+                        scope.launch { snackbarHostState.showSnackbar("Producto eliminado del servidor") }
+                    },
+                    onMensaje = { mensaje ->
+                        scope.launch { snackbarHostState.showSnackbar(mensaje) }
+                    }
+                )
             }
             composable(Screen.Agregar.route) {
                 ProductoFormScreen(
