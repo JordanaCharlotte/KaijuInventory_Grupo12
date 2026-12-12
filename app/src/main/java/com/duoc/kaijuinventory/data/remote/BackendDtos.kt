@@ -31,9 +31,11 @@ data class MovimientoRequestDto(
 )
 
 // Cuerpo de los errores del backend: {"estado": 409, "mensaje": "Stock insuficiente..."}
+// En los errores 400 también llega "errores": un mensaje por cada campo inválido
 data class ErrorDto(
     val estado: Int?,
-    val mensaje: String?
+    val mensaje: String?,
+    val errores: Map<String, String>? = null
 )
 
 // ms-usuarios: cuerpo del POST /api/auth/login
