@@ -51,3 +51,39 @@ data class UsuarioDto(
     val email: String,
     val rol: String
 )
+
+// ms-usuarios: cuerpo del POST /api/usuarios (crear cuenta)
+data class RegistroRequestDto(
+    val nombre: String,
+    val email: String,
+    val password: String,
+    val rol: String
+)
+
+// ms-usuarios: cuerpo del PUT /api/usuarios/{id}
+// Si no se cambia la contraseña, las dos van en null y Gson no las envía
+data class ActualizarPerfilDto(
+    val nombre: String,
+    val email: String,
+    val passwordActual: String? = null,
+    val nuevaPassword: String? = null
+)
+
+// ms-usuarios: POST /api/auth/recuperar
+data class SolicitarCodigoDto(val email: String)
+
+// Respuesta del paso 1. En una app real el código llega por correo;
+// como es una demo, el backend también lo devuelve para poder probarlo.
+data class CodigoRecuperacionDto(
+    val mensaje: String,
+    val codigoDemo: String?
+)
+
+// ms-usuarios: POST /api/auth/restablecer
+data class RestablecerPasswordDto(
+    val email: String,
+    val codigo: String,
+    val nuevaPassword: String
+)
+
+data class MensajeDto(val mensaje: String)

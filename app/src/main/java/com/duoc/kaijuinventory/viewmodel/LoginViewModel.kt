@@ -9,6 +9,7 @@ import com.duoc.kaijuinventory.data.remote.LoginRequestDto
 import com.duoc.kaijuinventory.data.remote.mensajeDeError
 import com.duoc.kaijuinventory.model.LoginFormState
 import com.duoc.kaijuinventory.model.Usuario
+import com.duoc.kaijuinventory.repository.aUsuario
 import com.duoc.kaijuinventory.util.validarCorreo
 import com.duoc.kaijuinventory.util.validarPassword
 import kotlinx.coroutines.delay
@@ -67,7 +68,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
             _formState.update { it.copy(cargando = true, errorServidor = null) }
             try {
                 val respuesta = usuariosApi.login(LoginRequestDto(estado.email.trim(), estado.password))
-                val usuario = Usuario(respuesta.nombre, respuesta.email, respuesta.rol)
+                val usuario = respuesta.aUsuario()
                 sesion.guardar(usuario)
                 _usuario.value = usuario
                 _formState.value = LoginFormState() // limpia el formulario
@@ -78,6 +79,19 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                 _formState.update { it.copy(cargando = false, errorServidor = mensajeDeError(e)) }
             }
         }
+    }
+
+    // Después de editar el perfil: guarda los datos nuevos para que la barra superior se actualice
+    fun actualizarSesion(usuarioNuevo: Usuario) {
+        viewModelScope.launch {
+            sesion.guardar(usuarioNuevo)
+            _usuario.value = usuarioNuevo
+        }
+    }
+
+    // Al crear una cuenta o recuperar la contraseña se vuelve al login con el correo ya escrito
+    fun prellenarCorreo(email: String) {
+        _formState.value = LoginFormState(email = email)
     }
 
     fun cerrarSesion(alSalir: () -> Unit) {

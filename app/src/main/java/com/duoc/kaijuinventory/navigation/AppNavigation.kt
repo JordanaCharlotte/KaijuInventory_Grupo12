@@ -48,6 +48,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.kaijuinventory.ui.screens.InventoryScreen
+import com.duoc.kaijuinventory.ui.screens.CrearCuentaScreen
+import com.duoc.kaijuinventory.ui.screens.PerfilScreen
+import com.duoc.kaijuinventory.ui.screens.RecuperarPasswordScreen
+import androidx.compose.foundation.clickable
 import com.duoc.kaijuinventory.ui.screens.LoginScreen
 import com.duoc.kaijuinventory.ui.screens.SplashScreen
 import com.duoc.kaijuinventory.viewmodel.LoginViewModel
@@ -67,6 +71,17 @@ fun AppNavigation(viewModel: InventoryViewModel) {
     val productos by viewModel.productos.collectAsState()
     val enDetalle = rutaActual == Screen.Detalle.route
     val enLogin = rutaActual == Screen.Login.route
+    // Pantallas que se ven sin sesión iniciada: no llevan barra inferior
+    val sinSesion = enLogin || rutaActual == Screen.CrearCuenta.route || rutaActual == Screen.Recuperar.route
+    // Pantallas secundarias: muestran la flecha para volver en vez del círculo con las iniciales
+    val conFlecha = rutaActual in listOf(Screen.Detalle.route, Screen.CrearCuenta.route, Screen.Recuperar.route, Screen.Perfil.route)
+    val tituloBarra = when (rutaActual) {
+        Screen.Detalle.route -> "Detalle del producto"
+        Screen.CrearCuenta.route -> "Crear cuenta"
+        Screen.Recuperar.route -> "Recuperar contraseña"
+        Screen.Perfil.route -> "Mi perfil"
+        else -> "Kaiju Inventory"
+    }
 
     // Sesión: se lee de DataStore al abrir la app
     val loginViewModel: LoginViewModel = viewModel()
@@ -97,12 +112,14 @@ fun AppNavigation(viewModel: InventoryViewModel) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // Círculo con las iniciales del usuario (no se muestra en el detalle, donde va la flecha)
                         usuario?.let {
-                            if (!enDetalle) {
+                            if (!conFlecha) {
                                 Box(
                                     modifier = Modifier
                                         .size(38.dp)
                                         .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.22f)),
+                                        .background(Color.White.copy(alpha = 0.22f))
+                                        // Al tocar el círculo se abre Mi perfil
+                                        .clickable { navController.navigate(Screen.Perfil.route) { launchSingleTop = true } },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -115,7 +132,7 @@ fun AppNavigation(viewModel: InventoryViewModel) {
                             }
                         }
                         Column {
-                            Text(if (enDetalle) "Detalle del producto" else "Kaiju Inventory")
+                            Text(tituloBarra)
                             usuario?.let {
                                 Text(
                                     text = "${it.rolLegible} · ${it.email}",
@@ -126,7 +143,7 @@ fun AppNavigation(viewModel: InventoryViewModel) {
                     }
                 },
                 actions = {
-                    IconButton(onClick = {
+                    if (usuario != null) IconButton(onClick = {
                         loginViewModel.cerrarSesion {
                             // Vuelve al login borrando todas las pantallas anteriores
                             navController.navigate(Screen.Login.route) {
@@ -143,7 +160,7 @@ fun AppNavigation(viewModel: InventoryViewModel) {
                 },
                 // En el detalle aparece la flecha para volver al inventario
                 navigationIcon = {
-                    if (enDetalle) {
+                    if (conFlecha) {
                         IconButton(onClick = { navController.popBackStack() }) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
@@ -160,8 +177,15 @@ fun AppNavigation(viewModel: InventoryViewModel) {
             )
         },
         bottomBar = {
-            if (!enLogin) NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                Screen.items.forEach { pantalla ->
+            if (!sinSesion) NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                // Cada rol ve solo las pestañas que puede usar
+                Screen.items.filter { pantalla ->
+                    when (pantalla) {
+                        Screen.Agregar -> usuario?.puedeAgregarProductos == true
+                        Screen.Registro -> usuario?.puedeRegistrarMovimientos == true
+                        else -> true
+                    }
+                }.forEach { pantalla ->
                     NavigationBarItem(
                         // Si estamos en el detalle, se marca la pestaña Inventario
                         selected = rutaActual == pantalla.route ||
@@ -198,6 +222,8 @@ fun AppNavigation(viewModel: InventoryViewModel) {
             composable(Screen.Login.route) {
                 LoginScreen(
                     viewModel = loginViewModel,
+                    onCrearCuenta = { navController.navigate(Screen.CrearCuenta.route) },
+                    onRecuperar = { navController.navigate(Screen.Recuperar.route) },
                     alIngresar = {
                         // Entra al inventario y saca el login de la pila (el botón atrás no vuelve al login)
                         navController.navigate(Screen.Inventario.route) {
@@ -205,6 +231,29 @@ fun AppNavigation(viewModel: InventoryViewModel) {
                         }
                     }
                 )
+            }
+            composable(Screen.CrearCuenta.route) {
+                CrearCuentaScreen(alCrear = { email ->
+                    // Vuelve al login con el correo ya escrito
+                    loginViewModel.prellenarCorreo(email)
+                    navController.popBackStack()
+                    scope.launch { snackbarHostState.showSnackbar("Cuenta creada. Ya puedes iniciar sesión") }
+                })
+            }
+            composable(Screen.Recuperar.route) {
+                RecuperarPasswordScreen(alTerminar = { email ->
+                    loginViewModel.prellenarCorreo(email)
+                    navController.popBackStack()
+                    scope.launch { snackbarHostState.showSnackbar("Contraseña actualizada. Ya puedes iniciar sesión") }
+                })
+            }
+            composable(Screen.Perfil.route) {
+                usuario?.let { actual ->
+                    PerfilScreen(usuario = actual, alGuardar = { actualizado ->
+                        loginViewModel.actualizarSesion(actualizado)
+                        scope.launch { snackbarHostState.showSnackbar("Perfil actualizado") }
+                    })
+                }
             }
             composable(Screen.Inventario.route) {
                 InventoryScreen(
@@ -221,6 +270,9 @@ fun AppNavigation(viewModel: InventoryViewModel) {
                 ProductoDetalleScreen(
                     productoId = id,
                     viewModel = viewModel,
+                    // Los botones Editar y Eliminar dependen del rol
+                    puedeEditar = usuario?.puedeEditarProductos == true,
+                    puedeEliminar = usuario?.puedeEliminarProductos == true,
                     onEliminado = {
                         // Vuelve al inventario y avisa que se eliminó
                         navController.popBackStack()
@@ -250,7 +302,11 @@ fun AppNavigation(viewModel: InventoryViewModel) {
                 )
             }
             composable(Screen.Registro.route) {
-                MovimientoScreen(inventoryViewModel = viewModel)
+                MovimientoScreen(
+                    inventoryViewModel = viewModel,
+                    // Vendedor: solo ventas. Encargado: entradas y salidas. Administrador: todo
+                    tiposPermitidos = usuario?.tiposMovimientoPermitidos ?: emptyList()
+                )
             }
             composable(Screen.Alertas.route) {
                 NotificacionesScreen(

@@ -43,6 +43,8 @@ import java.util.Locale
 fun ProductoDetalleScreen(
     productoId: Int,
     viewModel: InventoryViewModel,
+    puedeEditar: Boolean = true,
+    puedeEliminar: Boolean = true,
     onEliminado: () -> Unit = {},
     onMensaje: (String) -> Unit = {}
 ) {
@@ -140,12 +142,13 @@ fun ProductoDetalleScreen(
         }
 
         // Acciones sobre el producto: Editar (PUT) y Eliminar (DELETE)
-        item {
+        // Solo se muestran si el rol tiene permiso (el auditor y el vendedor no ven ninguno)
+        if (puedeEditar || puedeEliminar) item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedButton(
+                if (puedeEditar) OutlinedButton(
                     onClick = { mostrarEditar = true },
                     enabled = !procesando,
                     modifier = Modifier.weight(1f)
@@ -154,7 +157,7 @@ fun ProductoDetalleScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Editar")
                 }
-                Button(
+                if (puedeEliminar) Button(
                     onClick = { mostrarEliminar = true },
                     enabled = !procesando,
                     colors = ButtonDefaults.buttonColors(
