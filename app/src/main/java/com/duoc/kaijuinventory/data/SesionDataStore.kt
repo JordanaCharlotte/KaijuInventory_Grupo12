@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.map
 // DataStore separado para recordar la sesión al cerrar y abrir la app
 private val Context.sesionDataStore: DataStore<Preferences> by preferencesDataStore(name = "sesion_kaiju")
 
-class SesionDataStore(private val context: Context) {
+class SesionDataStore(private val context: Context) : AlmacenSesion {
 
     private val claveNombre = stringPreferencesKey("nombre")
     private val claveEmail = stringPreferencesKey("email")
@@ -22,7 +22,7 @@ class SesionDataStore(private val context: Context) {
     private val claveId = longPreferencesKey("id")
 
     // null = no hay sesión iniciada
-    val usuario: Flow<Usuario?> = context.sesionDataStore.data.map { prefs ->
+    override val usuario: Flow<Usuario?> = context.sesionDataStore.data.map { prefs ->
         val email = prefs[claveEmail] ?: return@map null
         Usuario(
             nombre = prefs[claveNombre] ?: "",
@@ -32,7 +32,7 @@ class SesionDataStore(private val context: Context) {
         )
     }
 
-    suspend fun guardar(usuario: Usuario) {
+    override suspend fun guardar(usuario: Usuario) {
         context.sesionDataStore.edit { prefs ->
             prefs[claveNombre] = usuario.nombre
             prefs[claveEmail] = usuario.email
@@ -41,7 +41,7 @@ class SesionDataStore(private val context: Context) {
         }
     }
 
-    suspend fun cerrar() {
+    override suspend fun cerrar() {
         context.sesionDataStore.edit { it.clear() }
     }
 }

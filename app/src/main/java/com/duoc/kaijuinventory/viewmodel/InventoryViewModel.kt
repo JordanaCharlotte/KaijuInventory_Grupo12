@@ -17,12 +17,16 @@ import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
 
-class InventoryViewModel(
-    application: Application
+// En la app se crea solo con Application (Room y Retrofit reales).
+// En las pruebas se le pasa un repositorio con datos falsos y un aviso de stock bajo falso.
+class InventoryViewModel @JvmOverloads constructor(
+    application: Application,
+    repositorio: InventarioRepository? = null,
+    private val avisarStockBajo: (Producto) -> Unit = { producto -> notificarStockBajo(application, producto) }
 ) : AndroidViewModel(application) {
 
-    private val database = KaijuDatabase.obtenerBaseDeDatos(application)
-    private val repository = InventarioRepository(database)
+    private val repository = repositorio
+        ?: InventarioRepository(KaijuDatabase.obtenerBaseDeDatos(application))
 
     private val _productos = MutableStateFlow<List<Producto>>(emptyList())
     val productos: StateFlow<List<Producto>> = _productos.asStateFlow()
@@ -222,10 +226,7 @@ class InventoryViewModel(
                     tipo != TipoMovimiento.ENTRADA &&
                     actualizado.stock <= actualizado.stockMinimo
                 ) {
-                    notificarStockBajo(
-                        getApplication<Application>(),
-                        actualizado
-                    )
+                    avisarStockBajo(actualizado)
                 }
 
                 alTerminar(null)

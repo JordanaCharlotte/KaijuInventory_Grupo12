@@ -3,9 +3,11 @@ package com.duoc.kaijuinventory.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.duoc.kaijuinventory.data.AlmacenSesion
 import com.duoc.kaijuinventory.data.SesionDataStore
 import com.duoc.kaijuinventory.data.remote.BackendCliente
 import com.duoc.kaijuinventory.data.remote.LoginRequestDto
+import com.duoc.kaijuinventory.data.remote.UsuariosApi
 import com.duoc.kaijuinventory.data.remote.mensajeDeError
 import com.duoc.kaijuinventory.model.LoginFormState
 import com.duoc.kaijuinventory.model.Usuario
@@ -23,10 +25,17 @@ import retrofit2.HttpException
 import java.io.IOException
 
 // AndroidViewModel porque la sesión se guarda en DataStore, que necesita el contexto
-class LoginViewModel(application: Application) : AndroidViewModel(application) {
+// En la app se crea solo con Application. En las pruebas se le pasa una sesión en memoria,
+// una API falsa y una espera de bienvenida de 0 ms.
+class LoginViewModel @JvmOverloads constructor(
+    application: Application,
+    sesionGuardada: AlmacenSesion? = null,
+    api: UsuariosApi? = null,
+    private val esperaBienvenidaMs: Long = 1200
+) : AndroidViewModel(application) {
 
-    private val sesion = SesionDataStore(application)
-    private val usuariosApi = BackendCliente.usuariosApi
+    private val sesion: AlmacenSesion = sesionGuardada ?: SesionDataStore(application)
+    private val usuariosApi: UsuariosApi = api ?: BackendCliente.usuariosApi
 
     private val _formState = MutableStateFlow(LoginFormState())
     val formState: StateFlow<LoginFormState> = _formState.asStateFlow()
@@ -42,7 +51,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             _usuario.value = sesion.usuario.first()
-            delay(1200) // para que alcance a verse la pantalla de bienvenida
+            delay(esperaBienvenidaMs) // para que alcance a verse la pantalla de bienvenida
             _sesionCargada.value = true
         }
     }

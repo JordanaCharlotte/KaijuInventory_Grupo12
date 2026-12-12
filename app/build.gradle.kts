@@ -49,6 +49,10 @@ android {
     }
 
     buildTypes {
+        // Genera el reporte de cobertura de las pruebas unitarias (JaCoCo)
+        debug {
+            enableUnitTestCoverage = true
+        }
         release {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
@@ -56,6 +60,11 @@ android {
         }
     }
 
+
+    // Permite usar clases de Android (como Application) en las pruebas unitarias sin emulador
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

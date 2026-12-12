@@ -1,6 +1,8 @@
 package com.duoc.kaijuinventory.repository
 
 import com.duoc.kaijuinventory.data.local.KaijuDatabase
+import com.duoc.kaijuinventory.data.local.MovimientoDao
+import com.duoc.kaijuinventory.data.local.ProductoDao
 import com.duoc.kaijuinventory.data.local.toEntity
 import com.duoc.kaijuinventory.data.local.toMovimiento
 import com.duoc.kaijuinventory.data.local.toProducto
@@ -17,13 +19,16 @@ import retrofit2.HttpException
 import java.time.LocalDateTime
 import java.time.ZoneId
 
+// Recibe los DAO y las APIs por el constructor: en la app vienen de Room y Retrofit,
+// y en las pruebas unitarias se le pasan versiones falsas.
 class InventarioRepository(
-    private val database: KaijuDatabase,
+    private val productoDao: ProductoDao,
+    private val movimientoDao: MovimientoDao,
     private val productosApi: ProductosApi = BackendCliente.productosApi,
     private val movimientosApi: MovimientosApi = BackendCliente.movimientosApi
 ) {
-    private val productoDao = database.productoDao()
-    private val movimientoDao = database.movimientoDao()
+    // Forma normal de crearlo en la app, con la base de datos Room
+    constructor(database: KaijuDatabase) : this(database.productoDao(), database.movimientoDao())
 
     // ---------- Backend remoto ----------
 
