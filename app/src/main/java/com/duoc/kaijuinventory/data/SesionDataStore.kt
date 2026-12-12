@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.duoc.kaijuinventory.model.Usuario
@@ -18,6 +19,7 @@ class SesionDataStore(private val context: Context) {
     private val claveNombre = stringPreferencesKey("nombre")
     private val claveEmail = stringPreferencesKey("email")
     private val claveRol = stringPreferencesKey("rol")
+    private val claveId = longPreferencesKey("id")
 
     // null = no hay sesión iniciada
     val usuario: Flow<Usuario?> = context.sesionDataStore.data.map { prefs ->
@@ -25,7 +27,8 @@ class SesionDataStore(private val context: Context) {
         Usuario(
             nombre = prefs[claveNombre] ?: "",
             email = email,
-            rol = prefs[claveRol] ?: ""
+            rol = prefs[claveRol] ?: "",
+            id = prefs[claveId] ?: 0L
         )
     }
 
@@ -34,6 +37,7 @@ class SesionDataStore(private val context: Context) {
             prefs[claveNombre] = usuario.nombre
             prefs[claveEmail] = usuario.email
             prefs[claveRol] = usuario.rol
+            prefs[claveId] = usuario.id
         }
     }
 

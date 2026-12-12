@@ -6,13 +6,19 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.duoc.kaijuinventory.model.Producto
 import com.duoc.kaijuinventory.model.TipoMovimiento
 import com.duoc.kaijuinventory.ui.components.ImagenInteligente
 import com.duoc.kaijuinventory.ui.theme.ColorAdvertencia
@@ -22,16 +28,25 @@ import com.duoc.kaijuinventory.ui.theme.ColorExitoSuave
 import com.duoc.kaijuinventory.ui.theme.RojoError
 import com.duoc.kaijuinventory.ui.theme.RojoErrorSuave
 import com.duoc.kaijuinventory.util.imagenDeReferencia
+import com.duoc.kaijuinventory.util.validarCategoriaProducto
+import com.duoc.kaijuinventory.util.validarNombreProducto
+import com.duoc.kaijuinventory.util.validarPrecioProducto
+import com.duoc.kaijuinventory.util.validarStockMinimoProducto
 import com.duoc.kaijuinventory.viewmodel.InventoryViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// Detalle de un producto: datos, nivel de stock y su historial de movimientos (trazabilidad)
+// Detalle de un producto: datos, nivel de stock, historial de movimientos (trazabilidad)
+// y las acciones Editar (PUT) y Eliminar (DELETE) contra ms-productos
 @Composable
 fun ProductoDetalleScreen(
     productoId: Int,
-    viewModel: InventoryViewModel
+    viewModel: InventoryViewModel,
+    puedeEditar: Boolean = true,
+    puedeEliminar: Boolean = true,
+    onEliminado: () -> Unit = {},
+    onMensaje: (String) -> Unit = {}
 ) {
     val productos by viewModel.productos.collectAsState()
     val movimientos by viewModel.movimientos.collectAsState()
@@ -73,6 +88,11 @@ fun ProductoDetalleScreen(
     )
 
     val precio = "%,.0f".format(Locale.forLanguageTag("es-CL"), producto.precio)
+
+    // Estado de los diálogos de Editar y Eliminar
+    var mostrarEditar by remember { mutableStateOf(false) }
+    var mostrarEliminar by remember { mutableStateOf(false) }
+    var procesando by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -117,6 +137,38 @@ fun ProductoDetalleScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+            }
+        }
+
+        // Acciones sobre el producto: Editar (PUT) y Eliminar (DELETE)
+        // Solo se muestran si el rol tiene permiso (el auditor y el vendedor no ven ninguno)
+        if (puedeEditar || puedeEliminar) item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (puedeEditar) OutlinedButton(
+                    onClick = { mostrarEditar = true },
+                    enabled = !procesando,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.Edit, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Editar")
+                }
+                if (puedeEliminar) Button(
+                    onClick = { mostrarEliminar = true },
+                    enabled = !procesando,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Eliminar")
                 }
             }
         }
@@ -231,6 +283,152 @@ fun ProductoDetalleScreen(
             }
         }
     }
+
+    // Confirmación antes de eliminar: es una acción que no se puede deshacer
+    if (mostrarEliminar) {
+        AlertDialog(
+            onDismissRequest = { mostrarEliminar = false },
+            icon = { Icon(Icons.Default.Delete, contentDescription = null) },
+            title = { Text("¿Eliminar producto?") },
+            text = { Text("Se eliminará \"${producto.nombre}\" del servidor. Esta acción no se puede deshacer.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    mostrarEliminar = false
+                    procesando = true
+                    viewModel.eliminarProducto(producto.id) { error ->
+                        procesando = false
+                        if (error == null) onEliminado() else onMensaje(error)
+                    }
+                }) {
+                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { mostrarEliminar = false }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    if (mostrarEditar) {
+        EditarProductoDialog(
+            producto = producto,
+            procesando = procesando,
+            onCancelar = { mostrarEditar = false },
+            onGuardar = { editado ->
+                procesando = true
+                viewModel.editarProducto(editado) { error ->
+                    procesando = false
+                    if (error == null) {
+                        mostrarEditar = false
+                        onMensaje("Producto actualizado en el servidor")
+                    } else {
+                        onMensaje(error)
+                    }
+                }
+            }
+        )
+    }
+}
+
+// Formulario para editar un producto. Las validaciones están en util/ValidacionesProducto.kt.
+// El stock no se edita aquí: solo cambia con entradas, salidas y ventas (trazabilidad).
+@Composable
+private fun EditarProductoDialog(
+    producto: Producto,
+    procesando: Boolean,
+    onCancelar: () -> Unit,
+    onGuardar: (Producto) -> Unit
+) {
+    var nombre by remember { mutableStateOf(producto.nombre) }
+    var categoria by remember { mutableStateOf(producto.categoria) }
+    var precio by remember {
+        mutableStateOf(
+            if (producto.precio % 1.0 == 0.0) producto.precio.toLong().toString()
+            else producto.precio.toString()
+        )
+    }
+    var stockMinimo by remember { mutableStateOf(producto.stockMinimo.toString()) }
+    var intentoGuardar by remember { mutableStateOf(false) }
+
+    // Los errores se muestran recién después del primer intento de guardar
+    val errorNombre = if (intentoGuardar) validarNombreProducto(nombre) else null
+    val errorCategoria = if (intentoGuardar) validarCategoriaProducto(categoria) else null
+    val errorPrecio = if (intentoGuardar) validarPrecioProducto(precio) else null
+    val errorStockMinimo = if (intentoGuardar) validarStockMinimoProducto(stockMinimo) else null
+
+    AlertDialog(
+        onDismissRequest = { if (!procesando) onCancelar() },
+        icon = { Icon(Icons.Default.Edit, contentDescription = null) },
+        title = { Text("Editar producto") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = nombre,
+                    onValueChange = { nombre = it },
+                    label = { Text("Nombre") },
+                    isError = errorNombre != null,
+                    supportingText = { errorNombre?.let { Text(it) } },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = categoria,
+                    onValueChange = { categoria = it },
+                    label = { Text("Categoría") },
+                    isError = errorCategoria != null,
+                    supportingText = { errorCategoria?.let { Text(it) } },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = precio,
+                    onValueChange = { precio = it },
+                    label = { Text("Precio") },
+                    isError = errorPrecio != null,
+                    supportingText = { errorPrecio?.let { Text(it) } },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = stockMinimo,
+                    onValueChange = { stockMinimo = it },
+                    label = { Text("Stock mínimo") },
+                    isError = errorStockMinimo != null,
+                    supportingText = { errorStockMinimo?.let { Text(it) } },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !procesando,
+                onClick = {
+                    intentoGuardar = true
+                    val hayErrores = listOf(
+                        validarNombreProducto(nombre),
+                        validarCategoriaProducto(categoria),
+                        validarPrecioProducto(precio),
+                        validarStockMinimoProducto(stockMinimo)
+                    ).any { it != null }
+
+                    if (!hayErrores) {
+                        onGuardar(
+                            producto.copy(
+                                nombre = nombre.trim(),
+                                categoria = categoria.trim(),
+                                precio = precio.trim().toDouble(),
+                                stockMinimo = stockMinimo.trim().toInt()
+                            )
+                        )
+                    }
+                }
+            ) {
+                Text(if (procesando) "Guardando..." else "Guardar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancelar, enabled = !procesando) { Text("Cancelar") }
+        }
+    )
 }
 
 @Composable

@@ -7,10 +7,13 @@ import java.io.IOException
 // Convierte un error de red o del backend en un mensaje claro para el usuario
 fun mensajeDeError(error: Exception): String = when (error) {
     is HttpException -> {
-        // El backend responde {"mensaje": "..."}; si no se puede leer, se muestra el código
+        // El backend responde {"mensaje": "..."}; si es un 400 con errores por campo,
+        // se muestra el primero, que es más claro que "Hay datos inválidos".
+        // Si no se puede leer, se muestra el código.
         val cuerpo = error.response()?.errorBody()?.string()
         val mensaje = try {
-            Gson().fromJson(cuerpo, ErrorDto::class.java)?.mensaje
+            val errorDto = Gson().fromJson(cuerpo, ErrorDto::class.java)
+            errorDto?.errores?.values?.firstOrNull() ?: errorDto?.mensaje
         } catch (e: Exception) {
             null
         }

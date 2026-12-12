@@ -13,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 
 // Campo de texto reutilizable: ícono a la izquierda, ícono de alerta y mensaje cuando hay error
 @Composable
@@ -22,7 +24,8 @@ fun CampoFormulario(
     label: String,
     icono: ImageVector,
     error: String?,
-    keyboardType: KeyboardType = KeyboardType.Text
+    keyboardType: KeyboardType = KeyboardType.Text,
+    esPassword: Boolean = false   // true: muestra puntos en vez del texto
 ) {
     OutlinedTextField(
         value = value,
@@ -43,6 +46,7 @@ fun CampoFormulario(
         supportingText = if (error != null) {
             { Text(error) }
         } else null,
+        visualTransformation = if (esPassword) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         singleLine = true,
         shape = MaterialTheme.shapes.small,

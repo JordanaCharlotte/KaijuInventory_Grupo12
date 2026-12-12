@@ -40,7 +40,9 @@ import com.duoc.kaijuinventory.viewmodel.LoginViewModel
 @Composable
 fun LoginScreen(
     viewModel: LoginViewModel,
-    alIngresar: () -> Unit
+    alIngresar: () -> Unit,
+    onCrearCuenta: () -> Unit = {},
+    onRecuperar: () -> Unit = {}
 ) {
     val formState by viewModel.formState.collectAsState()
     var mostrarPassword by remember { mutableStateOf(false) }
@@ -199,6 +201,15 @@ fun LoginScreen(
                                 Text("Iniciar sesión")
                             }
                         }
+
+                        // Enlaces a las otras pantallas de cuenta
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            TextButton(onClick = onRecuperar) { Text("¿Olvidaste tu contraseña?") }
+                            TextButton(onClick = onCrearCuenta) { Text("Crear cuenta") }
+                        }
                     }
                 }
 
@@ -228,7 +239,7 @@ fun LoginScreen(
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                text = "admin@kaiju.cl · admin123\nvendedor@kaiju.cl · vendedor123\ninventario@kaiju.cl · inventario123",
+                                text = "admin@kaiju.cl · admin123\nvendedor@kaiju.cl · vendedor123\ninventario@kaiju.cl · inventario123\nauditor@kaiju.cl · auditor123",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )

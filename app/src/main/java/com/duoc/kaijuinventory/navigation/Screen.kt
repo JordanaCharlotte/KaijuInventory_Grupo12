@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -22,6 +23,13 @@ sealed class Screen(val route: String, val etiqueta: String, val icono: ImageVec
 
     // Inicio de sesión: no va en la barra inferior
     data object Login : Screen("login_page", "Ingresar", Icons.Default.Lock)
+
+    // Pantallas de cuenta: tampoco van en la barra inferior
+    data object CrearCuenta : Screen("crear_cuenta_page", "Crear cuenta", Icons.Default.Person)
+
+    data object Recuperar : Screen("recuperar_page", "Recuperar contraseña", Icons.Default.Lock)
+
+    data object Perfil : Screen("perfil_page", "Mi perfil", Icons.Default.Person)
 
     // Pantalla de detalle: no va en la barra inferior, se abre al tocar un producto
     data object Detalle : Screen("detalle_page/{productoId}", "Detalle", Icons.Default.Info) {

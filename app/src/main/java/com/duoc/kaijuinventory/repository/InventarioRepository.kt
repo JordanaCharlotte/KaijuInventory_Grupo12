@@ -13,6 +13,7 @@ import com.duoc.kaijuinventory.data.remote.ProductosApi
 import com.duoc.kaijuinventory.model.Movimiento
 import com.duoc.kaijuinventory.model.Producto
 import com.duoc.kaijuinventory.model.TipoMovimiento
+import retrofit2.HttpException
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -52,6 +53,22 @@ class InventarioRepository(
 
     suspend fun crearProducto(producto: Producto): Producto {
         return productosApi.crear(producto.aDto()).aProducto(producto.fotoPath)
+    }
+
+    // PUT /api/productos/{id}: el stock no se edita aquí, solo cambia con movimientos
+    suspend fun actualizarProducto(producto: Producto): Producto {
+        return productosApi.actualizar(
+            producto.id.toLong(),
+            producto.aDto(conId = true)
+        ).aProducto(producto.fotoPath)
+    }
+
+    // DELETE /api/productos/{id}: si el servidor no responde 204, se lanza el error HTTP
+    suspend fun eliminarProducto(id: Int) {
+        val respuesta = productosApi.eliminar(id.toLong())
+        if (!respuesta.isSuccessful) {
+            throw HttpException(respuesta)
+        }
     }
 
     suspend fun registrarMovimiento(
@@ -237,9 +254,9 @@ private fun ProductoDto.aProducto(
     )
 }
 
-private fun Producto.aDto(): ProductoDto {
+private fun Producto.aDto(conId: Boolean = false): ProductoDto {
     return ProductoDto(
-        id = null,
+        id = if (conId) id.toLong() else null,
         nombre = nombre,
         categoria = categoria,
         precio = precio,

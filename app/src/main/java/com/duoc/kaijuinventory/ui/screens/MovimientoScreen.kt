@@ -44,6 +44,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun MovimientoScreen(
     inventoryViewModel: InventoryViewModel,
+    tiposPermitidos: List<TipoMovimiento> = TipoMovimiento.entries,
     formViewModel: MovimientoFormViewModel = viewModel()
 ) {
     val productos by inventoryViewModel.productos.collectAsState()
@@ -56,6 +57,11 @@ fun MovimientoScreen(
     var errorServidor by remember { mutableStateOf<String?>(null) }
 
     val productoSeleccionado = productos.find { it.id == formState.productoId }
+
+    // Si el tipo elegido no está permitido para el rol, se cambia al primero permitido
+    LaunchedEffect(tiposPermitidos) {
+        if (formState.tipo !in tiposPermitidos) tiposPermitidos.firstOrNull()?.let { formViewModel.onTipoChange(it) }
+    }
 
     // El botón cambia de color según el tipo de movimiento elegido
     val colorBoton by animateColorAsState(
@@ -157,7 +163,7 @@ fun MovimientoScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        TipoMovimiento.entries.forEach { tipo ->
+                        tiposPermitidos.forEach { tipo ->
                             val colorTipo = when (tipo) {
                                 TipoMovimiento.ENTRADA -> ColorExito
                                 TipoMovimiento.SALIDA -> ColorAdvertencia
