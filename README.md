@@ -24,7 +24,12 @@ Los datos utilizados en el proyecto son ficticios.
 
 ## Funcionalidades principales
 
+- Cuatro roles de usuario con privilegios diferenciados (ver tabla de roles).
 - Inicio de sesión mediante el microservicio `ms-usuarios`.
+- Registro de usuarios nuevos (crear cuenta) con elección de rol.
+- Recuperación de contraseña en dos pasos con un código de 6 dígitos que vence en 10 minutos.
+- Modificación del perfil: nombre, correo y contraseña (pidiendo la contraseña actual).
+- Edición y eliminación de productos desde el detalle (CRUD completo desde la interfaz).
 - Validación de correo y contraseña.
 - Sesión recordada y opción para cerrar sesión.
 - Visualización del inventario.
@@ -52,6 +57,17 @@ Los datos utilizados en el proyecto son ficticios.
 - Carga automática del nombre del producto desde Open Food Facts.
 - Tema visual propio de Kaiju.
 - Modo oscuro, animaciones y componentes desarrollados con Material 3.
+
+## Roles y privilegios
+
+| Rol | Usuario de prueba | Qué puede hacer |
+|---|---|---|
+| Administrador | `admin@kaiju.cl` | Todo: agregar, editar y eliminar productos, y registrar entradas, salidas y ventas |
+| Encargado de inventario | `inventario@kaiju.cl` | Agregar y editar productos, y registrar entradas y salidas. No elimina |
+| Vendedor | `vendedor@kaiju.cl` | Solo registrar ventas. No ve la pestaña Agregar |
+| Auditor | `auditor@kaiju.cl` | Solo consulta: inventario y alertas, sin botones para modificar |
+
+Los permisos están definidos en el modelo `Usuario` (`puedeAgregarProductos`, `puedeEditarProductos`, `puedeEliminarProductos` y `tiposMovimientoPermitidos`). La navegación los usa para mostrar u ocultar pestañas y botones. Al crear una cuenta desde la app se puede elegir Vendedor, Encargado de inventario o Auditor; el rol Administrador no se crea desde la app.
 
 ## Tecnologías utilizadas
 
@@ -135,9 +151,12 @@ El backend se encuentra en un repositorio separado:
 ### Microservicio de usuarios
 
 ```text
-POST /api/auth/login
-GET  /api/usuarios
-POST /api/usuarios
+POST /api/auth/login          Inicio de sesión
+POST /api/auth/recuperar      Recuperar contraseña, paso 1: genera el código
+POST /api/auth/restablecer    Recuperar contraseña, paso 2: valida el código y cambia la contraseña
+GET  /api/usuarios            Lista los usuarios
+POST /api/usuarios            Crea una cuenta
+PUT  /api/usuarios/{id}       Modifica el perfil
 ```
 
 ### Microservicio de productos
@@ -161,6 +180,12 @@ GET  /api/movimientos/producto/{productoId}
 POST /api/movimientos
 ```
 
+### API externa (Open Food Facts)
+
+```text
+GET https://world.openfoodfacts.org/api/v2/product/{codigo}.json
+```
+
 ## Usuarios de prueba
 
 | Correo | Contraseña | Rol |
@@ -168,6 +193,7 @@ POST /api/movimientos
 | `admin@kaiju.cl` | `admin123` | Administrador |
 | `vendedor@kaiju.cl` | `vendedor123` | Vendedor |
 | `inventario@kaiju.cl` | `inventario123` | Encargado de inventario |
+| `auditor@kaiju.cl` | `auditor123` | Auditor |
 
 ## Cómo ejecutar el backend
 
@@ -287,16 +313,27 @@ Para ejecutar las pruebas unitarias Android:
 .\gradlew.bat testDebugUnitTest
 ```
 
-Las pruebas verifican principalmente:
+La app tiene 89 pruebas unitarias hechas con JUnit y kotlinx-coroutines-test. Están en los ViewModel y en los repositorios, y usan APIs, DAOs y una sesión falsos, así no dependen del servidor ni del emulador.
 
-- Validaciones del inicio de sesión.
-- Validación de códigos de barras.
-- Búsqueda de productos en Open Food Facts.
-- Producto encontrado.
-- Producto no encontrado.
-- Código inválido.
-- Producto sin nombre.
-- Error por falta de conexión.
+| Archivo de prueba | Qué revisa |
+|---|---|
+| `InventoryViewModelTest` | Carga desde el servidor, copia local sin conexión, agregar, editar, eliminar, movimientos y alerta de stock bajo |
+| `LoginViewModelTest` | Validaciones, login correcto e incorrecto, sin conexión, sesión guardada y cerrar sesión |
+| `CuentaViewModelTest` | Crear cuenta, recuperar contraseña y modificar perfil |
+| `ProductoFormViewModelTest` y `MovimientoFormViewModelTest` | Todas las validaciones de los formularios |
+| `InventarioRepositoryTest`, `CuentaRepositoryTest` y `ProductoExternoRepositoryTest` | Conversión de datos, copia en Room, errores del servidor y API externa |
+| `UsuarioPermisosTest` | Privilegios de los 4 roles |
+| `ValidacionesLoginTest`, `ValidacionesProductoTest` y `ValidacionesCuentaTest` | Reglas de cada campo |
+
+### Cobertura
+
+La cobertura se mide con JaCoCo (está activada en `app/build.gradle.kts`):
+
+```powershell
+.\gradlew.bat createDebugUnitTestCoverageReport
+```
+
+El reporte queda en `app/build/reports/coverage/test/debug/index.html`. Cobertura de líneas de la lógica: viewmodel 89 %, repository 98 %, model 100 % y util 84 %. Las carpetas `ui` y `navigation` son pantallas de Compose y no se prueban con pruebas unitarias.
 
 El resultado esperado es:
 
@@ -326,60 +363,48 @@ ms-usuarios
 ms-movimientos
 ```
 
+En total son 24 pruebas: 13 en ms-usuarios, 7 en ms-productos y 4 en ms-movimientos.
+
 ## APK firmado de release
 
-La aplicación cuenta con una configuración para generar un APK firmado en modo release.
-
-El archivo de configuración privado es:
+El APK firmado está en el repositorio:
 
 ```text
-keystore.properties
+apk/KaijuInventory-release.apk
 ```
 
-Ese archivo contiene las contraseñas de firma y no se sube al repositorio.
-
-La plantilla disponible en el proyecto es:
+El archivo de firma (.jks) también está en el repositorio:
 
 ```text
-keystore.properties.example
+keystore/kaiju-release.jks   (alias: kaiju)
 ```
 
-Para generar el APK release:
+La configuración de firma está en `app/build.gradle.kts`, en `signingConfigs.release`. Las contraseñas se leen desde `keystore.properties`, que no se sube a GitHub para que nadie más pueda firmar versiones con esta llave. En el repositorio queda la plantilla `keystore.properties.example`.
+
+Para volver a generar el APK firmado (con `keystore.properties` completo):
 
 ```powershell
 .\gradlew.bat assembleRelease
 ```
 
-El APK generado queda en:
-
-```text
-app/build/outputs/apk/release/app-release.apk
-```
-
-El APK release puede instalarse en un emulador o en un teléfono Android.
+El APK nuevo queda en `app/build/outputs/apk/release/app-release.apk`.
 
 Para instalarlo mediante ADB:
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r ".\app\build\outputs\apk\release\app-release.apk"
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r ".\apk\KaijuInventory-release.apk"
 ```
 
-## Archivos privados
+## Trabajo colaborativo
 
-Por seguridad, los siguientes archivos no deben subirse a GitHub:
+El trabajo se organizó en el tablero de Trello **AppKajiu_Grupo12**, con las tareas asignadas a cada integrante, y en GitHub con ramas y pull requests.
 
-```text
-keystore.properties
-keystore/*.jks
-```
+Commits por persona al momento de la entrega (`git shortlog -sn`):
 
-El archivo que sí se puede mantener en el repositorio es:
-
-```text
-keystore.properties.example
-```
-
-Este archivo solo contiene la estructura de configuración y no contiene las contraseñas reales.
+| Integrante | App Android | Backend |
+|---|---:|---:|
+| Jordana Vásquez | 31 | 10 |
+| Davis Monsalvez | 19 | 1 |
 
 ## Estructura principal del proyecto
 
@@ -422,3 +447,6 @@ La aplicación fue probada en:
 - Persistencia al cerrar y abrir la aplicación.
 - Conexión con los tres microservicios.
 - APK release firmado instalado en un dispositivo Android.
+- Los cuatro roles con sus permisos.
+- Crear cuenta, recuperar contraseña y modificar perfil.
+- Editar y eliminar productos.
