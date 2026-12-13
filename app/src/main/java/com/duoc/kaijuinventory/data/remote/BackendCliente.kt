@@ -16,7 +16,7 @@ object BackendCliente {
     //   adb reverse tcp:8083 tcp:8083
     // Sin adb reverse, en el emulador se puede usar "10.0.2.2".
     // Para un celular real, cambiar por la IP del PC en la red Wi-Fi (ejemplo: "192.168.1.15").
-    const val IP_SERVIDOR = "127.0.0.1"
+    const val IP_SERVIDOR = "10.0.2.2"
 
     // Si el backend está apagado, se espera máximo 5 segundos en vez de 10
     private val clienteHttp = OkHttpClient.Builder()
